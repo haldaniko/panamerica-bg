@@ -7,6 +7,7 @@ backend/staticfiles/
 backend/media/
 frontend/node_modules/
 frontend/dist/
+database/*.sqlite3
 database/*.sqlite3-wal
 database/*.sqlite3-shm
 database/*.sqlite3-journal
