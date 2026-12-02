@@ -164,6 +164,10 @@ def main():
                 heading['data-lead-trigger'] = ''
         node = BeautifulSoup(fix_text(str(node)), 'html.parser')
         translate(node)
+        if key == 'about':
+            countries = node.select_one('.info .description h3 b')
+            if countries:
+                countries.string = 'САЩ, Канада, Китай и Корея'
         html = str(node)
         html = html.replace('href="https://panamericaauto.pl/"', 'href="/"')
         html = html.replace('href="https://panamericaauto.pl/#', 'href="/#')
