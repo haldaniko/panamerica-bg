@@ -321,9 +321,19 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
       const national = nationalPhone(phone)
       if (national.length < 8) throw new Error('Въведете валиден български телефонен номер.')
       const response = await fetch('/api/leads/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: `+359${national}`, source }) })
-      if (!response.ok) throw new Error('Проверете телефонния номер и опитайте отново.')
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        const phoneError = Array.isArray(payload.phone) ? payload.phone[0] : payload.phone
+        const message = response.status === 429
+          ? 'Направихте твърде много опити. Моля, изчакайте малко и опитайте отново.'
+          : phoneError || payload.detail || 'Не успяхме да изпратим запитването. Моля, опитайте отново.'
+        throw new Error(message)
+      }
       setState('sent')
-    } catch (err) { setError(err.message); setState('idle') }
+    } catch (err) {
+      setError(err instanceof TypeError ? 'Няма връзка със сървъра. Моля, опитайте отново след малко.' : err.message)
+      setState('idle')
+    }
   }
   return <div className="lead-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <div className="lead-modal" role="dialog" aria-modal="true" aria-labelledby="lead-title">
@@ -333,9 +343,35 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
   </div>
 }
 
+function SiteInteractions({ children }) {
+  const [modal, setModal] = useState(null)
+  useEffect(() => {
+    function onClick(e) {
+      if (e.target.closest('.lead-modal')) return
+      if (e.target.closest('.mobile-menu')) {
+        document.querySelector('header .sidebar')?.classList.toggle('open')
+        return
+      }
+      if (e.target.closest('.sidebar.open') && (e.target.tagName === 'A' || e.target.classList.contains('sidebar'))) {
+        document.querySelector('header .sidebar')?.classList.remove('open')
+      }
+      if (e.target.closest('[data-lead-trigger]')) {
+        e.preventDefault()
+        const panel = e.target.closest('.panel')
+        setModal({ phone: panel?.querySelector('input')?.value || '' })
+      }
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
+  return <>
+    {children}
+    {modal && <LeadModal initialPhone={modal.phone} onClose={() => setModal(null)} />}
+  </>
+}
+
 function App() {
   const [data, setData] = useState({ cars: [], reviews: [], articles: [], websiteSettings: null })
-  const [modal, setModal] = useState(null)
   const [loadError, setLoadError] = useState(false)
   useEffect(() => {
     Promise.allSettled([['cars', 'cars'], ['reviews', 'reviews'], ['articles', 'articles'], ['websiteSettings', 'website-settings']].map(async ([key, path]) => {
@@ -355,16 +391,6 @@ function App() {
       if (navButton) {
         const track = navButton.closest('.slider')?.querySelector('.simple-carousel__track')
         advanceCarousel(track, navButton.classList.contains('next') ? 1 : -1)
-        return
-      }
-      if (e.target.closest('.mobile-menu')) {
-        document.querySelector('header .sidebar')?.classList.toggle('open'); return
-      }
-      if (e.target.closest('.sidebar.open') && (e.target.tagName === 'A' || e.target.classList.contains('sidebar'))) {
-        document.querySelector('header .sidebar')?.classList.remove('open')
-      }
-      if (e.target.closest('[data-lead-trigger]')) {
-        e.preventDefault(); setModal({ phone: button?.closest('.panel')?.querySelector('input')?.value || '' })
       }
     }
     document.addEventListener('click', onClick)
@@ -377,7 +403,6 @@ function App() {
         e.preventDefault()
         navButton.click()
       }
-      if (e.key === 'Escape') setModal(null)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -396,7 +421,6 @@ function App() {
       <DataSection html={faqShell} section="section_7" selector=".accordion">{faqContent.map(item => <FaqItem key={item.id} item={item} />)}</DataSection>
     </main>
     <ReferenceSection html={footer} section="footer" websiteSettings={data.websiteSettings} />
-    {modal && <LeadModal initialPhone={modal.phone} onClose={() => setModal(null)} />}
   </div>
 }
 
@@ -526,4 +550,5 @@ function CarPage({ slug }) {
 const path = window.location.pathname.replace(/\/+$/, '') || '/'
 const articleMatch = path.match(/^\/articles\/([^/]+)$/)
 const carMatch = path.match(/^\/cars\/([^/]+)$/)
-createRoot(document.getElementById('root')).render(path.startsWith('/admin') ? <AdminApp /> : path === '/privacy-policy' ? <PrivacyPolicyPage /> : articleMatch ? <ArticlePage slug={decodeURIComponent(articleMatch[1])} /> : carMatch ? <CarPage slug={decodeURIComponent(carMatch[1])} /> : <App />)
+const page = path.startsWith('/admin') ? <AdminApp /> : path === '/privacy-policy' ? <PrivacyPolicyPage /> : articleMatch ? <ArticlePage slug={decodeURIComponent(articleMatch[1])} /> : carMatch ? <CarPage slug={decodeURIComponent(carMatch[1])} /> : <App />
+createRoot(document.getElementById('root')).render(path.startsWith('/admin') ? page : <SiteInteractions>{page}</SiteInteractions>)

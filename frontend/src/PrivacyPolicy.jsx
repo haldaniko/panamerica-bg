@@ -1,8 +1,8 @@
 import React from 'react'
 
 export default function PrivacyPolicy({ websiteSettings }) {
-  const phone = websiteSettings?.phone || '+48 579 774 163'
-  const email = websiteSettings?.email || 'hello@panamericaauto.pl'
+  const phone = '(087) 5313153'
+  const email = 'cars@panamerica.bg'
   const address = websiteSettings?.address || 'Малинова долина, ул. Еньо Вълчев 2, офис 3'
 
   return <main className="privacy-policy">
@@ -11,8 +11,8 @@ export default function PrivacyPolicy({ websiteSettings }) {
 
       <section>
         <h2>1. Кои сме ние</h2>
-        <p>Администратор на личните данни е Pan America Sp. z o.o., със седалище: ул. „Ротмистър Витолд Пилецки“ № 59, офис 10 A, 02-781 Варшава, Полша, NIP: 9512635918.</p>
-        <p>Имейл: <a href={`mailto:${email}`}>{email}</a><br />Уебсайт: <a href="/">https://panamericaauto.pl</a></p>
+        <p>Администратор на личните данни е Пан Америка ООД, със седалище: България, София, Малинова долина, ул. Еньо Вълчев 2, офис 3.</p>
+        <p>Имейл: <a href={`mailto:${email}`}>{email}</a><br />Уебсайт: <a href="https://panamerica.bg">panamerica.bg</a></p>
       </section>
 
       <section>
