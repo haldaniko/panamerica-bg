@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'frontend' / 'src' / 'reference'
 
 TEXT = {
-    'Działamy na terenie całej Polski': 'Работим на територията на цяла Полша',
+    'Działamy na terenie całej Polski': 'Работим на територията на цяла България',
     'Zadzwoń do mnie': 'Обадете ни се',
     'Główna': 'Начало',
     'O nas': 'За нас',
@@ -26,7 +26,7 @@ TEXT = {
     'Kontakt:': 'Контакти:',
     'Pomagamy': 'Помагаме ви',
     'korzystnie': 'да купите изгодно',
-    'kupić samochód z USA': 'автомобил от САЩ',
+    'kupić samochód z USA': 'автомобил от САЩ, Канада, Китай и Корея',
     'złóż wniosek': 'Подайте заявка',
     'Samochody z': 'Автомобили от',
     'USA': 'САЩ',
@@ -36,7 +36,7 @@ TEXT = {
     'zadowolonych klientów': 'доволни клиенти',
     'wygranych aukcji': 'спечелени търгове',
     'korzystnie kupić': 'да купите изгодно',
-    'samochód z USA': 'автомобил от САЩ',
+    'samochód z USA': 'автомобил от САЩ, Канада, Китай и Корея',
     'Z gwarancją ceny.': 'С гарантирана цена.',
     '100% zgodności z budżetem: ani centa więcej': '100% в рамките на бюджета: нито цент повече',
     'Cena zawierająca wszystkie koszty związane z dostawą do Polski ustalana jest w umowie.': 'Цената, включваща всички разходи по доставката до България, се определя в договора.',
