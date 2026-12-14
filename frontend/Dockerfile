@@ -5,7 +5,9 @@ RUN npm ci
 COPY . .
 
 FROM base AS development
-CMD ["npm", "run", "dev"]
+# The source tree is bind-mounted in development while node_modules lives in
+# a named volume. Reconcile that volume with package-lock.json on every start.
+CMD ["sh", "-c", "npm ci && npm run dev"]
 
 FROM base AS builder
 RUN npm run build

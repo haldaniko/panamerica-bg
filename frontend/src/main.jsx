@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import header from './reference/header.html?raw'
 import hero from './reference/section_0.html?raw'
 import about from './reference/about.html?raw'
@@ -17,6 +18,9 @@ import './site.css'
 import './phone.css'
 import AdminApp from './admin/Admin.jsx'
 import PrivacyPolicy from './PrivacyPolicy.jsx'
+import ConsentBanner from './ConsentBanner.jsx'
+import { captureUtm, createEventId, getStoredUtm, phoneClickFormName, pushDataLayerEvent } from './analytics.js'
+import './consent.css'
 
 const imageSrc = image => image?.startsWith('/media/') ? image : `/assets/${image}`
 
@@ -73,6 +77,16 @@ function applyWebsiteSettings(html, config) {
     link.setAttribute('target', '_blank')
     link.setAttribute('rel', 'noopener noreferrer')
     link.setAttribute('aria-label', `Отворете ${config.address} в Google Maps`)
+  })
+  template.content.querySelectorAll('footer a[href="/privacy-policy"]').forEach(link => {
+    if (!link.parentElement.querySelector('[data-cookie-settings]')) {
+      const settingsButton = document.createElement('button')
+      settingsButton.type = 'button'
+      settingsButton.className = 'footer-cookie-settings'
+      settingsButton.dataset.cookieSettings = ''
+      settingsButton.textContent = 'Настройки за бисквитки'
+      link.parentElement.appendChild(settingsButton)
+    }
   })
   template.content.querySelectorAll('select[name="country"]').forEach(select => {
     const prefix = document.createElement('span')
@@ -244,14 +258,14 @@ const reviewAttrs = { 'data-v-e6f3b4ef': '', 'data-v-7e16871c-s': '' }
 
 function CarCard({ item, ...props }) {
   const isClone = props['aria-hidden'] === 'true'
-  return <a className="item car-card-link" href={`/cars/${item.slug}`} tabIndex={isClone ? -1 : undefined} aria-label={`Вижте подробности за ${item.name}`} {...carAttrs} {...props}>
+  return <Link className="item car-card-link" to={`/cars/${item.slug}`} tabIndex={isClone ? -1 : undefined} aria-label={`Вижте подробности за ${item.name}`} {...carAttrs} {...props}>
     <div className="additional-info" {...carAttrs}>
       <p className="year" {...carAttrs}>{item.year}</p>
       <p className="name" {...carAttrs}>{item.name}</p>
       <img src={imageSrc(item.image)} alt={item.name} width="320" loading="lazy" {...carAttrs} />
     </div>
     <p className="price" {...carAttrs}>€ {item.price_eur}</p>
-  </a>
+  </Link>
 }
 
 function ReviewCard({ item, ...props }) {
@@ -275,11 +289,11 @@ function FaqItem({ item }) {
 
 function ArticlesSection({ articles }) {
   const [showMore, setShowMore] = useState(false)
-  const ArticleCard = ({ article, index }) => <a className="article-card" href={`/articles/${article.slug}`}>
+  const ArticleCard = ({ article, index }) => <Link className="article-card" to={`/articles/${article.slug}`}>
     <div className="article-card-meta"><span>{String(index + 1).padStart(2, '0')}</span><time dateTime={article.published_at}>{new Date(article.published_at).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
     <h3>{article.title}</h3>
     <p>{article.excerpt}</p>
-  </a>
+  </Link>
   const visibleArticles = articles.slice(0, 4)
   const additionalArticles = articles.slice(4)
   return <section className="articles-section" id="articles">
@@ -305,8 +319,9 @@ function nationalPhone(value) {
   return digits.slice(0, 9)
 }
 
-function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '' }) {
+function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '', formName = 'homepage_request' }) {
   const [phone, setPhone] = useState(() => nationalPhone(initialPhone))
+  const [companyWebsite, setCompanyWebsite] = useState('')
   const [state, setState] = useState('idle')
   const [error, setError] = useState('')
   useEffect(() => {
@@ -320,7 +335,12 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
     try {
       const national = nationalPhone(phone)
       if (national.length < 8) throw new Error('Въведете валиден български телефонен номер.')
-      const response = await fetch('/api/leads/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: `+359${national}`, source }) })
+      const eventId = createEventId()
+      const response = await fetch('/api/leads/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: `+359${national}`, event_id: eventId, source, form_name: formName, company_website: companyWebsite, ...getStoredUtm() }),
+      })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) {
         const phoneError = Array.isArray(payload.phone) ? payload.phone[0] : payload.phone
@@ -329,6 +349,7 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
           : phoneError || payload.detail || 'Не успяхме да изпратим запитването. Моля, опитайте отново.'
         throw new Error(message)
       }
+      pushDataLayerEvent('send_a_request', eventId, formName)
       setState('sent')
     } catch (err) {
       setError(err instanceof TypeError ? 'Няма връзка със сървъра. Моля, опитайте отново след малко.' : err.message)
@@ -338,15 +359,19 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
   return <div className="lead-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <div className="lead-modal" role="dialog" aria-modal="true" aria-labelledby="lead-title">
       <button className="lead-close" aria-label="Затвори" onClick={onClose}>×</button>
-      {state === 'sent' ? <><h2 id="lead-title">Благодарим!</h2><p>Скоро ще се свържем с Вас.</p></> : <><h2 id="lead-title">{vehicle ? `Запитване за ${vehicle}` : 'Ще Ви се обадим.'}</h2><p>Оставете български телефонен номер и наш специалист ще се свърже с вас.</p><form onSubmit={submit}><div className="lead-fields"><span className="phone-prefix">+359</span><input type="tel" inputMode="tel" aria-label="Български телефонен номер" placeholder="88 123 4567" minLength="8" maxLength="12" required value={phone} onChange={e => setPhone(nationalPhone(e.target.value))} /></div>{error && <p className="lead-error" role="alert">{error}</p>}<button type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Изпращане…' : 'Изпратете запитване'}</button></form></>}
+      {state === 'sent' ? <><h2 id="lead-title">Благодарим!</h2><p>Скоро ще се свържем с Вас.</p></> : <><h2 id="lead-title">{vehicle ? `Запитване за ${vehicle}` : 'Ще Ви се обадим.'}</h2><p>Оставете български телефонен номер и наш специалист ще се свърже с вас.</p><form onSubmit={submit}><label className="honeypot-field" aria-hidden="true">Уебсайт<input type="text" name="company_website" tabIndex="-1" autoComplete="off" value={companyWebsite} onChange={event => setCompanyWebsite(event.target.value)} /></label><div className="lead-fields"><span className="phone-prefix">+359</span><input type="tel" inputMode="tel" aria-label="Български телефонен номер" placeholder="88 123 4567" minLength="8" maxLength="12" required value={phone} onChange={e => setPhone(nationalPhone(e.target.value))} /></div>{error && <p className="lead-error" role="alert">{error}</p>}<button type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Изпращане…' : 'Изпратете запитване'}</button></form></>}
     </div>
   </div>
 }
 
 function SiteInteractions({ children }) {
   const [modal, setModal] = useState(null)
+  const navigate = useNavigate()
+  const location = useLocation()
   useEffect(() => {
     function onClick(e) {
+      const phoneLink = e.target.closest('a[href^="tel:"]')
+      if (phoneLink) pushDataLayerEvent('phone_click', createEventId(), phoneClickFormName(phoneLink))
       if (e.target.closest('.lead-modal')) return
       if (e.target.closest('.mobile-menu')) {
         document.querySelector('header .sidebar')?.classList.toggle('open')
@@ -358,21 +383,48 @@ function SiteInteractions({ children }) {
       if (e.target.closest('[data-lead-trigger]')) {
         e.preventDefault()
         const panel = e.target.closest('.panel')
-        setModal({ phone: panel?.querySelector('input')?.value || '' })
+        setModal({ phone: panel?.querySelector('input')?.value || '', formName: e.target.closest('.process') ? 'process_request' : 'homepage_request' })
+        return
       }
+      if (e.defaultPrevented) return
+      const link = e.target.closest('a[href]')
+      if (!link || link.target === '_blank' || link.hasAttribute('download') || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const url = new URL(link.href, window.location.href)
+      if (url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)) return
+      e.preventDefault()
+      navigate(`${url.pathname}${url.search}${url.hash}`)
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
-  }, [])
+  }, [navigate])
+  useEffect(() => {
+    if (!location.hash) window.scrollTo({ top: 0 })
+    else requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView())
+  }, [location.pathname, location.hash])
   return <>
     {children}
-    {modal && <LeadModal initialPhone={modal.phone} onClose={() => setModal(null)} />}
+    {modal && <LeadModal initialPhone={modal.phone} formName={modal.formName} onClose={() => setModal(null)} />}
   </>
+}
+
+function useSpaPageView(title, ready = true) {
+  const location = useLocation()
+  const sent = useRef('')
+  useEffect(() => {
+    if (!ready) return
+    document.title = title
+    const signature = `${location.pathname}|${title}`
+    if (sent.current === signature) return
+    sent.current = signature
+    window.dataLayer = window.dataLayer || []
+    window.dataLayer.push({ event: 'page_view_spa', page_path: location.pathname, page_title: title })
+  }, [location.pathname, ready, title])
 }
 
 function App() {
   const [data, setData] = useState({ cars: [], reviews: [], articles: [], websiteSettings: null })
   const [loadError, setLoadError] = useState(false)
+  useSpaPageView('Pan America')
   useEffect(() => {
     Promise.allSettled([['cars', 'cars'], ['reviews', 'reviews'], ['articles', 'articles'], ['websiteSettings', 'website-settings']].map(async ([key, path]) => {
       const response = await fetch(`/api/${path}/`)
@@ -429,11 +481,7 @@ function PrivacyPolicyPage() {
   useEffect(() => {
     fetch('/api/website-settings/').then(response => response.ok ? response.json() : Promise.reject()).then(setWebsiteSettings).catch(() => {})
   }, [])
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'Политика за поверителност | Pan America'
-    return () => { document.title = previous }
-  }, [])
+  useSpaPageView('Политика за поверителност | Pan America')
   return <div className="container" data-v-23ebea15="">
     <ReferenceSection html={header} section="header" websiteSettings={websiteSettings} />
     <PrivacyPolicy websiteSettings={websiteSettings} />
@@ -458,10 +506,7 @@ function ArticlePage({ slug }) {
       if (settingsResult.status === 'fulfilled') setWebsiteSettings(settingsResult.value)
     })
   }, [slug])
-  useEffect(() => {
-    if (!article) return
-    document.title = `${article.title} | Pan America`
-  }, [article])
+  useSpaPageView(article ? `${article.title} | Pan America` : notFound ? 'Статията не е намерена | Pan America' : 'Зареждане | Pan America', Boolean(article || notFound))
   const blocks = article?.content.split(/\n\s*\n/).filter(Boolean) || []
   return <div className="container" data-v-23ebea15="">
     <ReferenceSection html={header} section="header" websiteSettings={websiteSettings} />
@@ -501,9 +546,7 @@ function CarPage({ slug }) {
       if (settingsResult.status === 'fulfilled') setWebsiteSettings(settingsResult.value)
     })
   }, [slug])
-  useEffect(() => {
-    if (car) document.title = `${car.name} | Pan America`
-  }, [car])
+  useSpaPageView(car ? `${car.name} | Pan America` : notFound ? 'Автомобилът не е намерен | Pan America' : 'Зареждане | Pan America', Boolean(car || notFound))
   const specs = car ? [
     ['Година', car.year],
     ['Пробег', car.mileage_km != null ? `${car.mileage_km.toLocaleString('bg-BG')} км` : null],
@@ -543,12 +586,38 @@ function CarPage({ slug }) {
       </article> : <div className="article-loading">Зареждане…</div>}
     </main>
     <ReferenceSection html={footer} section="footer" websiteSettings={websiteSettings} />
-    {showLeadModal && car && <LeadModal source={`car:${car.slug}`} vehicle={car.name} onClose={() => setShowLeadModal(false)} />}
+    {showLeadModal && car && <LeadModal source={`car:${car.slug}`} formName="car_request" vehicle={car.name} onClose={() => setShowLeadModal(false)} />}
   </div>
 }
 
-const path = window.location.pathname.replace(/\/+$/, '') || '/'
-const articleMatch = path.match(/^\/articles\/([^/]+)$/)
-const carMatch = path.match(/^\/cars\/([^/]+)$/)
-const page = path.startsWith('/admin') ? <AdminApp /> : path === '/privacy-policy' ? <PrivacyPolicyPage /> : articleMatch ? <ArticlePage slug={decodeURIComponent(articleMatch[1])} /> : carMatch ? <CarPage slug={decodeURIComponent(carMatch[1])} /> : <App />
-createRoot(document.getElementById('root')).render(path.startsWith('/admin') ? page : <SiteInteractions>{page}</SiteInteractions>)
+function ArticleRoute() {
+  const { slug } = useParams()
+  return <ArticlePage slug={slug} />
+}
+
+function CarRoute() {
+  const { slug } = useParams()
+  return <CarPage slug={slug} />
+}
+
+function PublicRoutes() {
+  return <SiteInteractions>
+    <Routes>
+      <Route path="/" element={<App />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+      <Route path="/cookie-policy" element={<Navigate to="/privacy-policy#cookies" replace />} />
+      <Route path="/articles/:slug" element={<ArticleRoute />} />
+      <Route path="/cars/:slug" element={<CarRoute />} />
+      <Route path="*" element={<App />} />
+    </Routes>
+    <ConsentBanner />
+  </SiteInteractions>
+}
+
+captureUtm()
+createRoot(document.getElementById('root')).render(<BrowserRouter>
+  <Routes>
+    <Route path="/admin/*" element={<AdminApp />} />
+    <Route path="*" element={<PublicRoutes />} />
+  </Routes>
+</BrowserRouter>)

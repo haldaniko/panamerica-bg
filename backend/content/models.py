@@ -68,9 +68,16 @@ class Review(OrderedContent):
     def __str__(self): return self.name
 
 class Lead(models.Model):
+    event_id = models.UUIDField(null=True, blank=True, unique=True)
     phone = models.CharField(max_length=30)
     country = models.CharField(max_length=2, default='BG')
     source = models.CharField(max_length=80, default='website')
+    form_name = models.CharField(max_length=80, default='homepage_request')
+    utm_source = models.CharField(max_length=255, blank=True, default='')
+    utm_medium = models.CharField(max_length=255, blank=True, default='')
+    utm_campaign = models.CharField(max_length=255, blank=True, default='')
+    utm_content = models.CharField(max_length=255, blank=True, default='')
+    utm_term = models.CharField(max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self): return f'{self.phone} ({self.created_at:%Y-%m-%d})'

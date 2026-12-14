@@ -38,6 +38,19 @@ header[data-v-7559b0f4]>nav[data-v-7559b0f4]{padding-top:9px;padding-bottom:10px
   min-width: 0;
 }
 
+/* The imported legacy stylesheet resets list markers globally. Restore the
+ * document lists while keeping the contact block intentionally unbulleted. */
+.privacy-policy article ul:not(.privacy-contacts) {
+  display: block;
+  padding-left: 32px !important;
+  list-style: disc outside !important;
+}
+
+.privacy-policy article ul:not(.privacy-contacts) > li {
+  display: list-item;
+  list-style: disc outside !important;
+}
+
 .article-page h1,
 .article-page h2,
 .article-page p,

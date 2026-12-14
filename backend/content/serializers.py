@@ -25,7 +25,24 @@ class ArticleSerializer(serializers.ModelSerializer):
     class Meta: model = Article; fields = ['id', 'slug', 'title', 'excerpt', 'content', 'published_at']
 
 class LeadSerializer(serializers.ModelSerializer):
-    class Meta: model = Lead; fields = ['id', 'phone', 'country', 'source', 'created_at']; read_only_fields = ['id', 'country', 'created_at']
+    event_id = serializers.UUIDField(required=True)
+    form_name = serializers.CharField(required=True, max_length=80)
+    company_website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
+
+    class Meta:
+        model = Lead
+        fields = [
+            'id', 'event_id', 'phone', 'country', 'source', 'form_name',
+            'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+            'company_website', 'created_at',
+        ]
+        read_only_fields = ['id', 'country', 'created_at']
+        extra_kwargs = {'phone': {'write_only': True}}
+
+    def validate(self, attrs):
+        if attrs.pop('company_website', ''):
+            raise serializers.ValidationError('Заявката не може да бъде обработена.')
+        return attrs
 
     def validate_phone(self, value):
         digits = re.sub(r'\D', '', value)
@@ -89,4 +106,9 @@ class WebsiteSettingsSerializer(serializers.ModelSerializer):
         fields = ['phone', 'email', 'address']
 
 class AdminLeadSerializer(serializers.ModelSerializer):
-    class Meta: model = Lead; fields = ['id', 'phone', 'country', 'source', 'created_at']
+    class Meta:
+        model = Lead
+        fields = [
+            'id', 'event_id', 'phone', 'country', 'source', 'form_name',
+            'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'created_at',
+        ]

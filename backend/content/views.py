@@ -70,13 +70,23 @@ def website_settings(request):
     return Response(WebsiteSettingsSerializer(WebsiteSettings.load()).data)
 
 
-class LeadThrottle(AnonRateThrottle):
-    scope = 'lead'
+class LeadBurstThrottle(AnonRateThrottle):
+    scope = 'lead_burst'
+
+
+class LeadSustainedThrottle(AnonRateThrottle):
+    scope = 'lead_sustained'
 
 
 class Leads(generics.CreateAPIView):
     serializer_class = LeadSerializer
-    throttle_classes = [LeadThrottle]
+    throttle_classes = [LeadBurstThrottle, LeadSustainedThrottle]
+
+    def create(self, request, *args, **kwargs):
+        origin = request.headers.get('Origin', '').rstrip('/')
+        if origin not in settings.LEAD_ALLOWED_ORIGINS:
+            return Response({'detail': 'Origin is not allowed.'}, status=status.HTTP_403_FORBIDDEN)
+        return super().create(request, *args, **kwargs)
 
 
 @require_GET

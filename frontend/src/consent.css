@@ -1,0 +1,159 @@
+.consent-banner,
+.consent-dialog {
+  --consent-blue: #2e5ccc;
+  --consent-border: #e6e8ed;
+  color: #242424;
+  background: #fff;
+  font: 400 14px/1.6 Arial, sans-serif;
+}
+
+.consent-banner {
+  position: fixed;
+  z-index: 10000;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: 22px 24px;
+  max-height: 100dvh;
+  overflow: auto;
+  border-top: 1px solid var(--consent-border);
+  box-shadow: 0 -4px 20px #0001;
+}
+
+.consent-banner h2,
+.consent-dialog h2 {
+  margin: 0;
+  font: 700 19px/1.3 Arial, sans-serif;
+}
+
+.consent-banner p,
+.consent-dialog p { margin: 8px 0 0; }
+
+.consent-policy a { color: var(--consent-blue); text-decoration: underline; }
+
+.consent-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.consent-actions button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 2px solid #2e5ccc;
+  border-radius: 4px;
+  background: #2e5ccc;
+  color: #fff;
+  font: 600 14px/1.35 Arial, sans-serif;
+  cursor: pointer;
+}
+
+.consent-banner .consent-actions button { white-space: nowrap; }
+.consent-actions .consent-outline { background: #fff; color: var(--consent-blue); }
+.consent-actions button:hover { border-color: #244ba9; background: #244ba9; color: #fff; }
+
+.consent-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(840px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d6dae2;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #0003;
+}
+
+.consent-dialog::backdrop { background: #0006; }
+
+.consent-dialog-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 26px);
+}
+
+.consent-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--consent-border);
+}
+
+.consent-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #536079;
+  font: 26px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+
+.consent-dialog-body { overflow: auto; padding: 8px 24px 12px; }
+.consent-dialog-body .consent-policy { margin-bottom: 16px; }
+
+.consent-category {
+  padding: 14px 0;
+  border-top: 1px solid var(--consent-border);
+}
+
+.consent-category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+}
+
+.consent-category-heading h3 { margin: 0; font-size: inherit; }
+.consent-category-heading span { color: #2c7528; font-size: 13px; font-weight: 700; }
+
+.consent-toggle {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid #667085;
+  border-radius: 99px;
+  background: #667085;
+  cursor: pointer;
+}
+
+.consent-toggle::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+
+.consent-toggle:checked { background: var(--consent-blue); border-color: var(--consent-blue); }
+.consent-toggle:checked::before { transform: translateX(16px); }
+.consent-dialog-actions { padding: 14px 24px; border-top: 1px solid var(--consent-border); }
+.consent-dialog-actions button { flex: 1; }
+
+.footer-cookie-settings { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.footer-cookie-settings:hover { text-decoration: underline; }
+.honeypot-field { position: absolute !important; left: -10000px !important; width: 1px !important; height: 1px !important; overflow: hidden !important; }
+
+@media (max-width: 860px) {
+  .consent-banner { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; }
+  .consent-banner .consent-actions button { flex: 1; white-space: normal; }
+}
+
+@media (max-width: 480px) {
+  .consent-actions { flex-wrap: wrap; }
+  .consent-actions button { padding-inline: 8px; }
+  .consent-dialog-header,
+  .consent-dialog-body,
+  .consent-dialog-actions { padding-inline: 14px; }
+}

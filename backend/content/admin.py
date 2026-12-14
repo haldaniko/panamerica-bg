@@ -17,6 +17,7 @@ for model in (Review, Article, ArticleGenerationSettings, WebsiteSettings):
 
 @admin.register(Lead)
 class LeadAdmin(admin.ModelAdmin):
-    list_display = ('phone', 'country', 'source', 'created_at')
-    list_filter = ('country', 'source', 'created_at')
-    search_fields = ('phone',)
+    list_display = ('phone', 'form_name', 'source', 'utm_source', 'created_at')
+    list_filter = ('country', 'form_name', 'source', 'utm_source', 'created_at')
+    search_fields = ('phone', 'event_id')
+    readonly_fields = ('event_id', 'created_at')

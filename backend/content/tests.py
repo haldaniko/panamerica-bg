@@ -1,9 +1,11 @@
 import io
 import json
 import tempfile
+import uuid
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -14,6 +16,7 @@ from .models import Article, ArticleGenerationSettings, Car, Lead, WebsiteSettin
 
 class ReactAdminAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = Client(enforce_csrf_checks=True)
         self.user = get_user_model().objects.create_superuser(username='editor', password='test-password')
 
@@ -180,18 +183,55 @@ class ReactAdminAPITests(TestCase):
         self.assertEqual(config.address, 'София, България')
 
     def test_leads_accept_only_bulgarian_phone_numbers(self):
+        event_id = str(uuid.uuid4())
         accepted = self.client.post(
             '/api/leads/',
-            json.dumps({'phone': '088 123 4567', 'source': 'website'}),
+            json.dumps({
+                'phone': '088 123 4567', 'event_id': event_id, 'source': 'website',
+                'form_name': 'homepage_request', 'utm_source': 'google', 'utm_medium': 'cpc',
+                'utm_campaign': '', 'utm_content': '', 'utm_term': '', 'company_website': '',
+            }),
             content_type='application/json',
+            HTTP_ORIGIN='http://localhost:5173',
         )
         self.assertEqual(accepted.status_code, 201, accepted.content)
         lead = Lead.objects.get(pk=accepted.json()['id'])
         self.assertEqual(lead.phone, '+359881234567')
         self.assertEqual(lead.country, 'BG')
+        self.assertEqual(str(lead.event_id), event_id)
+        self.assertEqual(lead.form_name, 'homepage_request')
+        self.assertEqual(lead.utm_source, 'google')
         rejected = self.client.post(
             '/api/leads/',
-            json.dumps({'phone': '+48 579 774 163', 'source': 'website'}),
+            json.dumps({'phone': '+48 579 774 163', 'event_id': str(uuid.uuid4()), 'source': 'website', 'form_name': 'homepage_request'}),
             content_type='application/json',
+            HTTP_ORIGIN='http://localhost:5173',
         )
         self.assertEqual(rejected.status_code, 400)
+
+    def test_leads_reject_untrusted_origin_and_honeypot(self):
+        payload = {'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'source': 'website', 'form_name': 'homepage_request'}
+        self.assertEqual(self.client.post('/api/leads/', json.dumps(payload), content_type='application/json').status_code, 403)
+        payload['event_id'] = str(uuid.uuid4())
+        payload['company_website'] = 'https://spam.example'
+        response = self.client.post(
+            '/api/leads/', json.dumps(payload), content_type='application/json',
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Lead.objects.count(), 0)
+
+    def test_lead_burst_rate_limit_returns_429(self):
+        for index in range(3):
+            response = self.client.post(
+                '/api/leads/',
+                json.dumps({'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'source': 'website', 'form_name': f'test_{index}'}),
+                content_type='application/json', HTTP_ORIGIN='http://localhost:5173',
+            )
+            self.assertEqual(response.status_code, 201, response.content)
+        limited = self.client.post(
+            '/api/leads/',
+            json.dumps({'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'source': 'website', 'form_name': 'test_limited'}),
+            content_type='application/json', HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(limited.status_code, 429)
