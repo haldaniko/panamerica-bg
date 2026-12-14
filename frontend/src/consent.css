@@ -141,7 +141,7 @@
 .consent-dialog-actions { padding: 14px 24px; border-top: 1px solid var(--consent-border); }
 .consent-dialog-actions button { flex: 1; }
 
-.footer-cookie-settings { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.footer-cookie-settings { padding: 0; border: 0; background: none; color: inherit; font: 500 16px/25px "Helvetica Neue", sans-serif; text-align: left; cursor: pointer; }
 .footer-cookie-settings:hover { text-decoration: underline; }
 .honeypot-field { position: absolute !important; left: -10000px !important; width: 1px !important; height: 1px !important; overflow: hidden !important; }
 
