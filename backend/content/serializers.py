@@ -44,6 +44,13 @@ class LeadSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Заявката не може да бъде обработена.')
         return attrs
 
+    def create(self, validated_data):
+        event_id = validated_data.pop('event_id')
+        lead, created = Lead.objects.get_or_create(event_id=event_id, defaults=validated_data)
+        if not created:
+            raise serializers.ValidationError({'event_id': ['Тази заявка вече е получена.']})
+        return lead
+
     def validate_phone(self, value):
         digits = re.sub(r'\D', '', value)
         if value.strip().startswith('+') and not value.strip().startswith('+359'):

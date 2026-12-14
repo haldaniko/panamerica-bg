@@ -24,6 +24,15 @@ function consentPayload(consent) {
   }
 }
 
+function startTagManager() {
+  const script = document.createElement('script')
+  script.id = 'panamerica-gtm'
+  script.async = true
+  script.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-59GGS22G'
+  window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
+  document.head.appendChild(script)
+}
+
 export function loadRingostat() {
   if (document.querySelector('script[data-ringostat-consent]')) return
   const script = document.createElement('script')
@@ -45,11 +54,17 @@ export function setConsent(consent, { persist = true } = {}) {
     localStorage.setItem(CONSENT_KEY, JSON.stringify({ ...normalized, updated_at: Date.now() }))
   }
   window.gtag?.('consent', 'update', consentPayload(normalized))
+  const tagManagerStarted = Boolean(document.getElementById('panamerica-gtm'))
+  const grantedAdditionalConsent = (normalized.analytics && !previous?.analytics) || (normalized.marketing && !previous?.marketing)
+  const revokedMarketing = previous?.marketing && !normalized.marketing && document.querySelector('script[data-ringostat-consent]')
+  // The published container initializes its base tags on gtm.js, once per page.
+  if (persist && ((tagManagerStarted && grantedAdditionalConsent) || revokedMarketing)) {
+    window.setTimeout(() => window.location.reload(), 0)
+    return normalized
+  }
+  if (!tagManagerStarted && (normalized.analytics || normalized.marketing)) startTagManager()
   if (normalized.marketing) loadRingostat()
   window.dispatchEvent(new CustomEvent('panamerica:consent', { detail: normalized }))
-  if (persist && previous?.marketing && !normalized.marketing && document.querySelector('script[data-ringostat-consent]')) {
-    window.setTimeout(() => window.location.reload(), 0)
-  }
   return normalized
 }
 

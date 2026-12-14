@@ -16,7 +16,7 @@ from rest_framework.decorators import api_view, authentication_classes, parser_c
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import UserRateThrottle
 
 from .article_generation import ArticleGenerationError, generate_article
 from .models import Article, ArticleGenerationSettings, Car, Review, Lead, WebsiteSettings
@@ -70,11 +70,11 @@ def website_settings(request):
     return Response(WebsiteSettingsSerializer(WebsiteSettings.load()).data)
 
 
-class LeadBurstThrottle(AnonRateThrottle):
+class LeadBurstThrottle(UserRateThrottle):
     scope = 'lead_burst'
 
 
-class LeadSustainedThrottle(AnonRateThrottle):
+class LeadSustainedThrottle(UserRateThrottle):
     scope = 'lead_sustained'
 
 

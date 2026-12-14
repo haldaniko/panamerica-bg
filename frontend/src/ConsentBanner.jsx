@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { getConsent, restoreConsent, setConsent } from './analytics.js'
+import { getConsent, setConsent } from './analytics.js'
 
 function PrivacyPolicyLink({ onNavigate }) {
   return <p className="consent-policy">
@@ -8,7 +8,7 @@ function PrivacyPolicyLink({ onNavigate }) {
 }
 
 export default function ConsentBanner() {
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(() => !getConsent())
   const [settings, setSettings] = useState(false)
   const [analytics, setAnalytics] = useState(false)
   const [marketing, setMarketing] = useState(false)
@@ -22,7 +22,6 @@ export default function ConsentBanner() {
   }
 
   useEffect(() => {
-    if (!restoreConsent()) setVisible(true)
     const onDocumentClick = event => {
       if (!event.target.closest('[data-cookie-settings]')) return
       event.preventDefault()

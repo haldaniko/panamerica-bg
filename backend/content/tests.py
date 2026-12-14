@@ -221,6 +221,27 @@ class ReactAdminAPITests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Lead.objects.count(), 0)
 
+    def test_leads_reject_duplicate_event_id_without_creating_another_lead(self):
+        payload = {'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'form_name': 'homepage_request'}
+        first = self.client.post('/api/leads/', payload, content_type='application/json', HTTP_ORIGIN='http://localhost:5173')
+        repeated = self.client.post('/api/leads/', payload, content_type='application/json', HTTP_ORIGIN='http://localhost:5173')
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(repeated.status_code, 400)
+        self.assertIn('event_id', repeated.json())
+        self.assertEqual(Lead.objects.count(), 1)
+
+    @override_settings(CSRF_TRUSTED_ORIGINS=['http://localhost:5173'])
+    def test_lead_burst_rate_limit_applies_to_authenticated_users(self):
+        token = self.sign_in()
+        for expected_status in (201, 201, 201, 429):
+            payload = {'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'form_name': 'homepage_request'}
+            response = self.client.post(
+                '/api/leads/', payload, content_type='application/json',
+                HTTP_ORIGIN='http://localhost:5173', HTTP_X_CSRFTOKEN=token,
+            )
+            self.assertEqual(response.status_code, expected_status)
+
     def test_lead_burst_rate_limit_returns_429(self):
         for index in range(3):
             response = self.client.post(

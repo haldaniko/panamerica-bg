@@ -19,7 +19,7 @@ import './phone.css'
 import AdminApp from './admin/Admin.jsx'
 import PrivacyPolicy from './PrivacyPolicy.jsx'
 import ConsentBanner from './ConsentBanner.jsx'
-import { captureUtm, createEventId, getStoredUtm, phoneClickFormName, pushDataLayerEvent } from './analytics.js'
+import { captureUtm, createEventId, getStoredUtm, phoneClickFormName, pushDataLayerEvent, restoreConsent } from './analytics.js'
 import './consent.css'
 
 const imageSrc = image => image?.startsWith('/media/') ? image : `/assets/${image}`
@@ -344,9 +344,10 @@ function LeadModal({ onClose, initialPhone = '', source = 'website', vehicle = '
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) {
         const phoneError = Array.isArray(payload.phone) ? payload.phone[0] : payload.phone
+        const eventError = payload.event_id?.[0]
         const message = response.status === 429
           ? 'Направихте твърде много опити. Моля, изчакайте малко и опитайте отново.'
-          : phoneError || payload.detail || 'Не успяхме да изпратим запитването. Моля, опитайте отново.'
+          : phoneError || eventError || payload.detail || 'Не успяхме да изпратим запитването. Моля, опитайте отново.'
         throw new Error(message)
       }
       pushDataLayerEvent('send_a_request', eventId, formName)
@@ -615,6 +616,7 @@ function PublicRoutes() {
 }
 
 captureUtm()
+restoreConsent()
 createRoot(document.getElementById('root')).render(<BrowserRouter>
   <Routes>
     <Route path="/admin/*" element={<AdminApp />} />
