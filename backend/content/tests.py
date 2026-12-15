@@ -2,12 +2,15 @@ import io
 import json
 import tempfile
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core import mail
 from django.test import Client, TestCase, override_settings
+from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
@@ -256,3 +259,45 @@ class ReactAdminAPITests(TestCase):
             content_type='application/json', HTTP_ORIGIN='http://localhost:5173',
         )
         self.assertEqual(limited.status_code, 429)
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    EMAIL_HOST_USER='sender@example.com',
+    EMAIL_HOST_PASSWORD='test-password',
+    LEAD_EMAIL_RECIPIENT='recipient@example.com',
+    LEAD_ALLOWED_ORIGINS={'http://localhost:5173'},
+)
+class LeadEmailTests(TestCase):
+    def test_new_form_submission_is_emailed_once_and_existing_leads_are_skipped(self):
+        cache.clear()
+        Lead.objects.create(phone='+359888123000', email_next_attempt_at=None)
+        payload = {'phone': '0881234567', 'event_id': str(uuid.uuid4()), 'form_name': 'homepage_request'}
+        response = self.client.post('/api/leads/', payload, content_type='application/json', HTTP_ORIGIN='http://localhost:5173')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(mail.outbox), 0)
+
+        call_command('send_lead_emails', '--once')
+        call_command('send_lead_emails', '--once')
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['recipient@example.com'])
+        self.assertEqual(mail.outbox[0].from_email, 'sender@example.com')
+        self.assertIn('+359881234567', mail.outbox[0].body)
+        self.assertIn('homepage_request', mail.outbox[0].body)
+
+    def test_smtp_failure_preserves_lead_and_retries_when_due(self):
+        lead = Lead.objects.create(phone='+359881234567')
+        with patch('content.management.commands.send_lead_emails.send_mail', side_effect=OSError), io.StringIO() as stderr:
+            call_command('send_lead_emails', '--once', stderr=stderr)
+            self.assertIn('Retry scheduled', stderr.getvalue())
+        lead.refresh_from_db()
+        self.assertGreater(lead.email_next_attempt_at, timezone.now())
+        call_command('send_lead_emails', '--once')
+        self.assertEqual(len(mail.outbox), 0)
+
+        Lead.objects.filter(pk=lead.pk).update(email_next_attempt_at=timezone.now() - timedelta(seconds=1))
+        call_command('send_lead_emails', '--once')
+        self.assertEqual(len(mail.outbox), 1)
+        lead.refresh_from_db()
+        self.assertIsNone(lead.email_next_attempt_at)

@@ -171,6 +171,10 @@ def main():
         html = str(node)
         html = html.replace('href="https://panamericaauto.pl/"', 'href="/"')
         html = html.replace('href="https://panamericaauto.pl/#', 'href="/#')
+        html = html.replace(
+            'href="https://www.instagram.com/PanAmericaAuto"',
+            'href="https://www.instagram.com/panamerica.bulgaria?fqnt=MWlnaTJ6dzh1b2pqNA%3D%3D"',
+        )
         (OUTPUT / f'{key}.html').write_text(html, encoding='utf-8')
         found = set()
         for text_node in BeautifulSoup(html, 'html.parser').stripped_strings:

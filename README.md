@@ -34,6 +34,21 @@ docker compose -f docker-compose.prod.yml up --build -d
 
 По умолчанию страница доступна на http://localhost:8020, React-админка — на http://localhost:8020/admin/, а прямой доступ к Django — на http://localhost:8021. Публикуемые порты меняются напрямую в `docker-compose.prod.yml`. Статические файлы и загруженные изображения раздаёт Nginx, Django обслуживает API через Gunicorn, а SQLite хранится вне контейнеров в `database/db.sqlite3`. Для HTTPS укажите внешний TLS reverse proxy и установите `DJANGO_SECURE_COOKIES=1`.
 
+## Отправка новых заявок на почту
+
+Сервис `lead-email` проверяет очередь каждые 30 секунд и отправляет новые заявки на `andreynikoloff@gmail.com`. После ошибки SMTP повторная попытка для заявки назначается через пять минут. Заявки, сохранённые до установки этой функции, остаются в админке без рассылки.
+
+1. Войдите в Google-аккаунт ящика, с которого будут уходить письма. Включите [двухэтапную аутентификацию](https://support.google.com/accounts/answer/185839) и создайте отдельный [пароль приложения](https://myaccount.google.com/apppasswords) для Pan America BG. [Справка Google о паролях приложений](https://support.google.com/accounts/answer/185833).
+2. В корневом `.env` на сервере укажите адрес отправителя в `EMAIL_HOST_USER` и вставьте пароль приложения без пробелов в `EMAIL_HOST_PASSWORD`. `LEAD_EMAIL_RECIPIENT` задаёт адрес получателя. В шаблоне оба адреса совпадают, но можно указать отдельный Gmail-ящик для отправки. Настройки Gmail `smtp.gmail.com`, порт `587` и `EMAIL_USE_TLS=1` уже заполнены. [Настройки SMTP Gmail](https://support.google.com/mail/answer/7104828).
+3. Пересоберите сервисы и отправьте тестовое письмо без данных клиентов.
+
+   ```sh
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml exec lead-email python manage.py send_lead_emails --test
+   ```
+
+   Для локальной установки выполните те же команды без `-f docker-compose.prod.yml`. После изменения настроек в `.env` повторите `up -d`; Compose пересоздаст сервис с новым окружением. Проверьте входящие письма и папку «Спам». Ошибки отправки можно посмотреть командой `docker compose -f docker-compose.prod.yml logs --tail=50 lead-email`.
+
 ## Переменные окружения
 
 | Переменная | Назначение |

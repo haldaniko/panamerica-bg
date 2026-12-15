@@ -51,6 +51,23 @@ services:
       backend:
         condition: service_healthy
 
+  lead-email:
+    build: ./backend
+    restart: unless-stopped
+    entrypoint: ["python", "manage.py", "send_lead_emails"]
+    environment:
+      LEAD_EMAIL_RECIPIENT: ${LEAD_EMAIL_RECIPIENT:-}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+    volumes:
+      - ./database:/database
+    depends_on:
+      backend:
+        condition: service_healthy
+
   frontend:
     build:
       context: ./frontend

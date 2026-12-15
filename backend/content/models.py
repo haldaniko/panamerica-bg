@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -79,6 +80,7 @@ class Lead(models.Model):
     utm_content = models.CharField(max_length=255, blank=True, default='')
     utm_term = models.CharField(max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+    email_next_attempt_at = models.DateTimeField(null=True, default=timezone.now, db_index=True, editable=False)
 
     def __str__(self): return f'{self.phone} ({self.created_at:%Y-%m-%d})'
 
